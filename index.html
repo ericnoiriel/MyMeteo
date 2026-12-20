@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Météo</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Météo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#182133" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* Couleurs : charte Trust Audit & Co (#214D96 / #7092BE), mode sombre automatique */
+:root {
+  --fond: #F3F5F9; --carte: #FFFFFF; --bord: #DDE3EE;
+  --texte: #1B2433; --texte2: #4A5568; --discret: #7A8599;
+  --accent: #214D96; --accent2: #7092BE; --onglet: #E6ECF6;
+  --temp: #C2410C; --pluie: #2F6FD6; --nuit: rgba(33,77,150,.06); --grille: #E5E9F0;
+  --mer: #0E7490; --mer-fond: rgba(14,116,144,.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #0F1623; --carte: #182133; --bord: #26324A;
+    --texte: #E8ECF3; --texte2: #B4BDCC; --discret: #8591A6;
+    --accent: #8FB0E0; --accent2: #7092BE; --onglet: #22304A;
+    --temp: #FB923C; --pluie: #60A5FA; --nuit: rgba(143,176,224,.07); --grille: #26324A;
+    --mer: #22D3EE; --mer-fond: rgba(34,211,238,.14);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte);
+       font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+         padding: 14px 24px; background: var(--carte); border-bottom: 1px solid var(--bord);
+         position: sticky; top: 0; z-index: 1000; }
+header h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--accent); }
+.villes { display: flex; flex-wrap: wrap; gap: 6px; }
+.villes button, .outil { border: 1px solid var(--bord); background: var(--onglet); color: var(--texte);
+         font: inherit; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.villes button:hover, .outil:hover { border-color: var(--accent2); }
+.villes button.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .villes button.actif { color: #0F1623; } }
+.maj { margin-left: auto; color: var(--discret); font-size: 13px; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 20px; }
+section { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 18px 20px; }
+section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--texte2); }
+.erreur { color: #B42318; }
+
+/* Maintenant */
+.maintenant { display: grid; grid-template-columns: auto 1fr; gap: 12px 32px; align-items: center; }
+.principal { display: flex; align-items: center; gap: 16px; }
+.principal .icone { font-size: 78px; line-height: 1; }
+.principal .temp { font-size: 64px; font-weight: 300; line-height: 1; }
+.principal .ciel { font-size: 18px; color: var(--texte2); }
+.principal .ressenti { color: var(--discret); font-size: 14px; }
+.details { display: grid; grid-template-columns: repeat(3, minmax(170px, 1fr)); gap: 10px; }
+.details div { background: var(--fond); border-radius: 10px; padding: 8px 12px; }
+.details small { display: block; color: var(--discret); font-size: 12px; }
+.details b { font-weight: 600; font-size: 16px; white-space: nowrap; }
+.fleche { display: inline-block; }
+.lieu { color: var(--discret); font-size: 13px; grid-column: 1 / -1; }
+
+/* Heure par heure */
+.icones-h { display: grid; margin: 0 0 4px; font-size: 20px; text-align: center; }
+.icones-h span small { display: block; font-size: 11px; color: var(--discret); }
+#graphique { position: relative; }
+#graphique svg { display: block; width: 100%; overflow: visible; }
+#graphique text { fill: var(--discret); font-size: 11px; }
+.bulle { position: absolute; pointer-events: none; background: var(--carte); border: 1px solid var(--bord);
+         border-radius: 8px; padding: 6px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+         white-space: nowrap; display: none; }
+.bulle b { display: block; }
+
+/* Mer et marées */
+.mer { display: grid; grid-template-columns: auto 1fr; gap: 12px 40px; align-items: start; margin-bottom: 14px; }
+.eau .valeur { font-size: 40px; font-weight: 300; line-height: 1.1; }
+.eau small, .etat small { color: var(--discret); font-size: 12px; display: block; }
+.eau .jours-eau { color: var(--texte2); font-size: 13px; margin-top: 4px; }
+.etat b { font-size: 18px; font-weight: 600; }
+.etat .phase { color: var(--texte2); font-size: 14px; margin-top: 4px; }
+.marees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.marees .jm { background: var(--fond); border-radius: 10px; padding: 8px 12px; }
+.marees .jm h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--texte2); }
+.marees table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.marees td { padding: 2px 0; white-space: nowrap; }
+.marees td:nth-child(n+3) { text-align: right; color: var(--texte2); }
+.marees tr.passee td { color: var(--discret); }
+.marees .type { font-weight: 600; }
+#graph-maree { position: relative; }
+#graph-maree svg { display: block; width: 100%; overflow: visible; }
+#graph-maree text { fill: var(--discret); font-size: 11px; }
+
+/* 7 jours */
+.jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.jour { background: var(--fond); border-radius: 12px; padding: 12px 8px; text-align: center; }
+.jour .nom { font-weight: 600; }
+.jour .date { color: var(--discret); font-size: 12px; }
+.jour .icone { font-size: 34px; margin: 6px 0; }
+.jour .tmax { font-size: 18px; font-weight: 600; }
+.jour .tmin { color: var(--discret); }
+.jour .sous { font-size: 12px; color: var(--texte2); margin-top: 4px; }
+
+/* Radar */
+#carte { height: 460px; border-radius: 10px; border: 1px solid var(--bord); }
+.radar-barre { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+#radar-heure { font-weight: 600; min-width: 140px; }
+#radar-curseur { flex: 1; min-width: 160px; }
+.note { color: var(--discret); font-size: 12px; margin-top: 8px; }
+.note a { color: var(--accent); }
+
+@media (max-width: 800px) {
+  header, main { padding-left: 16px; padding-right: 16px; }
+  /* téléphone : encoche de l'iPhone, villes sur une ligne qui défile, carte moins haute */
+  header { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; gap: 8px; }
+  header h1 { font-size: 18px; }
+  .villes { order: 5; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .villes button { flex: none; }
+  .outil { padding: 5px 10px; font-size: 14px; }
+  .maj { width: 100%; font-size: 12px; order: 6; }
+  main { padding-top: 14px; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  section { padding: 14px; min-width: 0; }
+  .details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .details b { white-space: normal; font-size: 15px; }
+  .marees td { font-size: 13px; }
+  .jours { grid-template-columns: repeat(7, 96px); overflow-x: auto; scrollbar-width: none; }
+  .principal .icone { font-size: 60px; }
+  .principal .temp { font-size: 48px; }
+  #carte { height: 340px; }
+  .maintenant, .mer { grid-template-columns: 1fr; }
+  .marees { grid-template-columns: 1fr; }
+  .maj { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Météo</h1>
+  <nav class="villes" id="villes"></nav>
+  <button class="outil" id="ma-position" title="Utiliser ma position actuelle">📍 Ma position</button>
+  <button class="outil" id="actualiser" title="Actualiser maintenant">↻ Actualiser</button>
+  <span class="maj" id="maj"></span>
+</header>
+
+<main>
+  <section>
+    <h2 id="titre-maintenant">Maintenant</h2>
+    <div id="maintenant" class="maintenant">Chargement…</div>
+  </section>
+
+  <section id="bloc-mer" hidden>
+    <h2 id="titre-mer">Mer et marées</h2>
+    <div class="mer">
+      <div id="eau" class="eau"></div>
+      <div id="etat-maree" class="etat"></div>
+    </div>
+    <div class="marees" id="marees"></div>
+    <div id="graph-maree"><div class="bulle" id="bulle-maree"></div></div>
+    <p class="note" id="note-mer"></p>
+  </section>
+
+  <section>
+    <h2>Prochaines 48 heures</h2>
+    <div class="icones-h" id="icones-h"></div>
+    <div id="graphique"><div class="bulle" id="bulle"></div></div>
+  </section>
+
+  <section>
+    <h2>Prévisions à 7 jours</h2>
+    <div class="jours" id="jours"></div>
+  </section>
+
+  <section>
+    <h2>Radar de pluie</h2>
+    <div id="carte"></div>
+    <div class="radar-barre">
+      <button class="outil" id="radar-lecture">⏸ Pause</button>
+      <input type="range" id="radar-curseur" min="0" max="0" value="0">
+      <span id="radar-heure"></span>
+    </div>
+    <p class="note">Radar : dernières 2 heures, images toutes les 10 minutes (<a href="https://www.rainviewer.com" target="_blank">RainViewer</a>).
+      Prévisions : <a href="https://open-meteo.com" target="_blank">Open-Meteo</a>, qui s'appuie notamment sur les modèles de Météo-France.
+      Les heures affichées sont celles de la ville choisie.</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+// ------------------------------------------------------------------ villes suivies
+// cote : bloc « Mer et marées » ; coef : coefficient officiel (référence Brest, métropole seulement)
+const VILLES = [
+  { nom: "Paris",        lat: 48.85341, lon: 2.3488,   alt: 42,  zoom: 7 },
+  { nom: "Niort",        lat: 46.34, lon: -0.44, alt: 36,  zoom: 7 },
+  // Vieux-Port (bassin entre le quai Duperré, le cours des Dames et le quai du Gabut), altitude des quais
+  { nom: "La Rochelle",  lat: 46.1568,  lon: -1.1525,  alt: 3,   zoom: 7, cote: true, coef: true },
+  { nom: "Toulouse",     lat: 43.60426, lon: 1.44367,  alt: 150, zoom: 7 },
+  { nom: "Le Guillaume", lat: -21.03, lon: 55.30, alt: 575, zoom: 9 },
+  { nom: "Saint-Paul",   lat: -21.00961, lon: 55.27134, alt: 11,  zoom: 9, cote: true },
+  { nom: "Mamoudzou",    lat: -12.78234, lon: 45.22878, alt: 23,  zoom: 10, cote: true },
+];
+const BREST = { lat: 48.38, lon: -4.49 };
+const ACTUALISATION_MIN = 10;
+
+// ------------------------------------------------------------------ outils
+const $ = id => document.getElementById(id);
+const nb = (v, d = 0) => v == null ? "–" : v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const memo = {
+  lire(c, defaut) { try { const v = localStorage.getItem("meteo." + c); return v == null ? defaut : JSON.parse(v); } catch (e) { return defaut; } },
+  ecrire(c, v) { try { localStorage.setItem("meteo." + c, JSON.stringify(v)); } catch (e) {} },
+};
+
+// Codes météo OMM -> libellé et icône (jour / nuit)
+const CODES = {
+  0: ["Ciel dégagé", "☀️", "🌙"], 1: ["Plutôt dégagé", "🌤️", "🌙"], 2: ["Partiellement nuageux", "⛅", "☁️"],
+  3: ["Couvert", "☁️"], 45: ["Brouillard", "🌫️"], 48: ["Brouillard givrant", "🌫️"],
+  51: ["Bruine faible", "🌦️", "🌧️"], 53: ["Bruine", "🌦️", "🌧️"], 55: ["Bruine dense", "🌧️"],
+  56: ["Bruine verglaçante", "🌧️"], 57: ["Bruine verglaçante", "🌧️"],
+  61: ["Pluie faible", "🌦️", "🌧️"], 63: ["Pluie modérée", "🌧️"], 65: ["Pluie forte", "🌧️"],
+  66: ["Pluie verglaçante", "🌧️"], 67: ["Pluie verglaçante", "🌧️"],
+  71: ["Neige faible", "🌨️"], 73: ["Neige", "🌨️"], 75: ["Neige forte", "❄️"], 77: ["Grains de neige", "🌨️"],
+  80: ["Averses", "🌦️", "🌧️"], 81: ["Averses", "🌧️"], 82: ["Fortes averses", "🌧️"],
+  85: ["Averses de neige", "🌨️"], 86: ["Fortes averses de neige", "🌨️"],
+  95: ["Orage", "⛈️"], 96: ["Orage avec grêle", "⛈️"], 99: ["Orage avec forte grêle", "⛈️"],
+};
+const libelle = c => (CODES[c] || ["–"])[0];
+const icone = (c, jour = 1) => { const x = CODES[c] || ["", "❔"]; return (!jour && x[2]) || x[1]; };
+const POINTS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+const cardinal = d => POINTS[Math.round(d / 45) % 8];
+
+// Dates : l'API renvoie l'heure locale de la ville (« 2026-12-20T14:00 ») ; on la lit sans conversion
+const pd = s => { const [d, h = "00:00"] = s.split("T"); const [y, m, j] = d.split("-").map(Number); const [hh, mm] = h.split(":").map(Number); return new Date(Date.UTC(y, m - 1, j, hh, mm)); };
+const fmt = (s, o) => pd(s).toLocaleString("fr-FR", Object.assign({ timeZone: "UTC" }, o));
+const heure = s => s.slice(11, 16).replace(":", " h ");
+
+// ------------------------------------------------------------------ état
+let villeCourante = null;
+let donnees = null;
+
+function dessinerVilles() {
+  $("villes").innerHTML = "";
+  VILLES.forEach((v, i) => {
+    const b = document.createElement("button");
+    b.textContent = v.nom;
+    b.className = villeCourante === v ? "actif" : "";
+    b.onclick = () => { memo.ecrire("ville", v.nom); choisir(v); };
+    $("villes").appendChild(b);
+  });
+}
+
+function choisir(v) {
+  villeCourante = v;
+  dessinerVilles();
+  charger();
+  chargerMer();
+  radarCentrer();
+}
+
+// ------------------------------------------------------------------ chargement
+async function charger() {
+  const v = villeCourante;
+  const p = new URLSearchParams({
+    latitude: v.lat, longitude: v.lon, timezone: "auto", forecast_days: 7,
+    current: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,is_day,wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+    hourly: "temperature_2m,precipitation,precipitation_probability,weather_code,is_day",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset",
+  });
+  if (v.alt != null) p.set("elevation", v.alt);
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?" + p);
+    if (!r.ok) throw new Error("réponse " + r.status);
+    const d = await r.json();
+    if (villeCourante !== v) return;          // l'utilisateur a changé de ville entre-temps
+    donnees = d;
+    afficher();
+    $("maj").textContent = "Mis à jour à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) +
+                           " · actualisation toutes les " + ACTUALISATION_MIN + " min";
+  } catch (e) {
+    $("maintenant").innerHTML = `<span class="erreur">Impossible de récupérer la météo (${e.message}). Vérifie la connexion Internet ; nouvel essai à la prochaine actualisation.</span>`;
+  }
+}
+
+function afficher() {
+  const d = donnees, c = d.current, j = d.daily;
+  const decalage = d.utc_offset_seconds / 3600;
+  const fuseau = "UTC" + (decalage >= 0 ? "+" : "") + decalage;
+
+  $("titre-maintenant").textContent = `Maintenant à ${villeCourante.nom} · ${heure(c.time)} (heure locale, ${fuseau})`;
+  $("maintenant").innerHTML = `
+    <div class="principal">
+      <div class="icone">${icone(c.weather_code, c.is_day)}</div>
+      <div>
+        <div class="temp">${nb(c.temperature_2m, 1)} °C</div>
+        <div class="ciel">${libelle(c.weather_code)}</div>
+        <div class="ressenti">Ressenti ${nb(c.apparent_temperature, 1)} °C · aujourd'hui ${nb(j.temperature_2m_min[0])}° / ${nb(j.temperature_2m_max[0])}°</div>
+      </div>
+    </div>
+    <div class="details">
+      <div><small>Vent</small><b><span class="fleche" style="transform:rotate(${c.wind_direction_10m + 180}deg)">↑</span> ${nb(c.wind_speed_10m)} km/h ${cardinal(c.wind_direction_10m)}</b></div>
+      <div><small>Rafales</small><b>${nb(c.wind_gusts_10m)} km/h</b></div>
+      <div><small>Pluie (dernière heure)</small><b>${nb(c.precipitation, 1)} mm</b></div>
+      <div><small>Humidité</small><b>${nb(c.relative_humidity_2m)} %</b></div>
+      <div><small>Soleil</small><b>☀ ${heure(j.sunrise[0])} · ☾ ${heure(j.sunset[0])}</b></div>
+    </div>
+    <div class="lieu">${villeCourante.lat.toFixed(3)}, ${villeCourante.lon.toFixed(3)}${villeCourante.alt != null ? " · altitude " + villeCourante.alt + " m" : ""}</div>`;
+
+  dessinerJours();
+  dessinerGraphique();
+}
+
+function dessinerJours() {
+  const j = donnees.daily;
+  $("jours").innerHTML = j.time.map((t, i) => `
+    <div class="jour">
+      <div class="nom">${i === 0 ? "Aujourd'hui" : fmt(t, { weekday: "long" }).replace(/^./, x => x.toUpperCase())}</div>
+      <div class="date">${fmt(t, { day: "numeric", month: "short" })}</div>
+      <div class="icone" title="${libelle(j.weather_code[i])}">${icone(j.weather_code[i])}</div>
+      <div><span class="tmax">${nb(j.temperature_2m_max[i])}°</span> <span class="tmin">${nb(j.temperature_2m_min[i])}°</span></div>
+      <div class="sous">💧 ${nb(j.precipitation_sum[i], 1)} mm · ${nb(j.precipitation_probability_max[i])} %</div>
+      <div class="sous">💨 rafales ${nb(j.wind_gusts_10m_max[i])} km/h</div>
+    </div>`).join("");
+}
+
+// ------------------------------------------------------------------ graphique 48 h
+// Deux panneaux sur le même axe du temps : température (courbe) puis pluie (barres)
+function dessinerGraphique() {
+  const h = donnees.hourly;
+  const debut = Math.max(0, h.time.indexOf(donnees.current.time.slice(0, 13) + ":00"));
+  const idx = Array.from({ length: 48 }, (_, k) => debut + k).filter(i => i < h.time.length);
+  const n = idx.length;
+  const zone = $("graphique");
+  const W = zone.clientWidth, G = 34, D = 10;           // marges gauche / droite
+  const hT = 150, hP = 70, ecart = 26, hX = 22;
+  const H = hT + ecart + hP + hX;
+  const x = k => G + (W - G - D) * (k + 0.5) / n;
+  const pas = (W - G - D) / n;
+  const ecartH = pas * 3 < 30 ? 6 : 3;           // une heure sur 6 sur petit écran
+
+  const temps = idx.map(i => h.temperature_2m[i]);
+  let tmin = Math.floor(Math.min(...temps) - 1), tmax = Math.ceil(Math.max(...temps) + 1);
+  const yT = t => 8 + (hT - 16) * (tmax - t) / (tmax - tmin);
+  const pluies = idx.map(i => h.precipitation[i] || 0);
+  const pmax = Math.max(2, Math.ceil(Math.max(...pluies)));
+  const y0P = hT + ecart + hP;
+  const yP = p => y0P - hP * p / pmax;
+
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Température et pluie heure par heure sur 48 heures">`;
+  // bandes de nuit
+  idx.forEach((i, k) => { if (!h.is_day[i]) s += `<rect x="${x(k) - pas / 2}" y="0" width="${pas + 0.5}" height="${y0P}" fill="var(--nuit)"/>`; });
+  // grille température
+  const pasT = (tmax - tmin) > 12 ? 4 : 2;
+  for (let t = Math.ceil(tmin / pasT) * pasT; t <= tmax; t += pasT) {
+    s += `<line x1="${G}" x2="${W - D}" y1="${yT(t)}" y2="${yT(t)}" stroke="var(--grille)"/>`;
+    s += `<text x="${G - 6}" y="${yT(t) + 4}" text-anchor="end">${t}°</text>`;
+  }
+  // grille pluie
+  s += `<text x="${G}" y="${hT + ecart - 8}" style="fill:var(--texte2)">Pluie (mm/h)</text>`;
+  [0, pmax / 2, pmax].forEach(p => {
+    s += `<line x1="${G}" x2="${W - D}" y1="${yP(p)}" y2="${yP(p)}" stroke="var(--grille)"/>`;
+    s += `<text x="${G - 6}" y="${yP(p) + 4}" text-anchor="end">${nb(p, p % 1 ? 1 : 0)}</text>`;
+  });
+  // barres de pluie (espacées de 2 px, bout arrondi)
+  const lb = Math.max(2, pas - 2);
+  pluies.forEach((p, k) => {
+    if (p <= 0) return;
+    const y = yP(p), hb = y0P - y;
+    s += `<path d="M${x(k) - lb / 2},${y0P} v${-(hb - Math.min(2, hb))} q0,-${Math.min(2, hb)} ${Math.min(2, lb / 2)},-${Math.min(2, hb)} h${lb - 2 * Math.min(2, lb / 2)} q${Math.min(2, lb / 2)},0 ${Math.min(2, lb / 2)},${Math.min(2, hb)} v${hb - Math.min(2, hb)} z" fill="var(--pluie)"/>`;
+  });
+  // courbe de température
+  s += `<path d="${temps.map((t, k) => (k ? "L" : "M") + x(k).toFixed(1) + "," + yT(t).toFixed(1)).join(" ")}" fill="none" stroke="var(--temp)" stroke-width="2" stroke-linejoin="round"/>`;
+  // étiquettes directes : mini et maxi
+  const kMax = temps.indexOf(Math.max(...temps)), kMin = temps.indexOf(Math.min(...temps));
+  [[kMax, -8], [kMin, 16]].forEach(([k, dy]) =>
+    s += `<text x="${x(k)}" y="${yT(temps[k]) + dy}" text-anchor="middle" style="fill:var(--texte);font-weight:600">${nb(temps[k], 1)}°</text>`);
+  // axe du temps
+  idx.forEach((i, k) => {
+    const hh = +h.time[i].slice(11, 13);
+    if (hh % ecartH) return;
+    const lib = hh === 0 ? fmt(h.time[i], { weekday: "short" }) : hh + " h";
+    s += `<text x="${x(k)}" y="${y0P + 16}" text-anchor="middle" ${hh === 0 ? 'style="fill:var(--texte);font-weight:600"' : ""}>${lib}</text>`;
+  });
+  // couche de survol
+  s += `<line id="viseur" y1="0" y2="${y0P}" stroke="var(--discret)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  s += `<circle id="point" r="4.5" fill="var(--temp)" stroke="var(--carte)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect id="survol" x="${G}" y="0" width="${W - G - D}" height="${y0P}" fill="transparent"/>`;
+  s += `</svg>`;
+
+  zone.querySelector("svg")?.remove();
+  zone.insertAdjacentHTML("afterbegin", s);
+
+  // ligne d'icônes toutes les 3 h, alignée sur l'axe
+  const ic = $("icones-h");
+  ic.style.gridTemplateColumns = `${G}px repeat(${n}, 1fr) ${D}px`;
+  ic.innerHTML = "<span></span>" + idx.map(i => {
+    const hh = +h.time[i].slice(11, 13);
+    return `<span style="grid-column: span 1">${hh % ecartH ? "" : icone(h.weather_code[i], h.is_day[i])}</span>`;
+  }).join("") + "<span></span>";
+  ic.style.fontSize = Math.min(20, pas * 2.2) + "px";
+
+  const svg = zone.querySelector("svg"), bulle = $("bulle");
+  const montrer = ev => {
+    const r = svg.getBoundingClientRect();
+    const k = Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - r.left - G) / pas)));
+    const i = idx[k];
+    svg.querySelector("#viseur").setAttribute("x1", x(k)); svg.querySelector("#viseur").setAttribute("x2", x(k));
+    svg.querySelector("#point").setAttribute("cx", x(k)); svg.querySelector("#point").setAttribute("cy", yT(temps[k]));
+    svg.querySelectorAll("#viseur,#point").forEach(e => e.setAttribute("visibility", "visible"));
+    bulle.innerHTML = `<b>${fmt(h.time[i], { weekday: "long", day: "numeric" })} · ${heure(h.time[i])}</b>
+      ${icone(h.weather_code[i], h.is_day[i])} ${libelle(h.weather_code[i])}<br>
+      Température : ${nb(h.temperature_2m[i], 1)} °C<br>
+      Pluie : ${nb(h.precipitation[i], 1)} mm (probabilité ${nb(h.precipitation_probability[i])} %)`;
+    bulle.style.display = "block";
+    const bx = x(k) + 14 + bulle.offsetWidth > W ? x(k) - 14 - bulle.offsetWidth : x(k) + 14;
+    bulle.style.left = bx + "px"; bulle.style.top = "10px";
+  };
+  // pointer* : souris et doigt (sur téléphone, on touche ou on glisse le long du graphique)
+  svg.querySelector("#survol").addEventListener("pointermove", montrer);
+  svg.querySelector("#survol").addEventListener("pointerdown", montrer);
+  svg.querySelector("#survol").addEventListener("pointerleave", () => {
+    bulle.style.display = "none";
+    svg.querySelectorAll("#viseur,#point").forEach(e => e.setAttribute("visibility", "hidden"));
+  });
+}
+
+// ------------------------------------------------------------------ mer et marées (Open-Meteo Marine)
+// Le niveau de la mer est donné heure par heure (modèle, par rapport au niveau moyen) ;
+// pleines et basses mers = extremums locaux, affinés par une parabole sur 3 points.
+let mer = null;
+
+async function lireMer(lat, lon) {
+  const p = new URLSearchParams({ latitude: lat, longitude: lon, timezone: "auto", forecast_days: 4,
+    past_days: 1,                     // la veille, pour ne pas manquer un extremum juste après minuit
+    cell_selection: "sea", hourly: "sea_level_height_msl,sea_surface_temperature" });
+  const r = await fetch("https://marine-api.open-meteo.com/v1/marine?" + p);
+  if (!r.ok) throw new Error("réponse " + r.status);
+  const m = await r.json();
+  // instants réels (ms UTC) : l'heure locale renvoyée moins le décalage du fuseau
+  m.t = m.hourly.time.map(s => pd(s).getTime() - m.utc_offset_seconds * 1000);
+  // hauteurs ramenées au niveau moyen local de la période (le modèle a un décalage propre à chaque lieu)
+  const sl = m.hourly.sea_level_height_msl, ok = sl.filter(v => v != null);
+  const moy = ok.reduce((a, b) => a + b, 0) / (ok.length || 1);
+  m.hourly.sea_level_height_msl = sl.map(v => v == null ? null : v - moy);
+  m.extremes = extremes(m.t, m.hourly.sea_level_height_msl);
+  return m;
+}
+
+function extremes(t, h) {
+  const res = [];
+  for (let i = 2; i < h.length - 2; i++) {
+    const fen = h.slice(i - 2, i + 3);
+    if (fen.some(v => v == null)) continue;
+    const haut = h[i] === Math.max(...fen) && h[i] > h[i - 1];
+    const bas = h[i] === Math.min(...fen) && h[i] < h[i - 1];
+    if (!haut && !bas) continue;
+    const [a, b, c] = [h[i - 1], h[i], h[i + 1]], den = a - 2 * b + c;
+    const dx = den ? Math.max(-1, Math.min(1, 0.5 * (a - c) / den)) : 0;
+    const e = { t: t[i] + dx * 3600e3, h: b - 0.25 * (a - c) * dx, type: haut ? "PM" : "BM" };
+    // deux extremums de même type à la suite : on garde le plus marqué
+    const prec = res[res.length - 1];
+    if (prec && prec.type === e.type) {
+      if ((e.type === "PM") === (e.h > prec.h)) res[res.length - 1] = e;
+    } else res.push(e);
+  }
+  // marnage de chaque pleine mer = hauteur moins la moyenne des basses mers voisines
+  res.forEach((e, k) => {
+    if (e.type !== "PM") return;
+    const bm = [res[k - 1], res[k + 1]].filter(x => x && x.type === "BM").map(x => x.h);
+    if (bm.length) e.marnage = e.h - bm.reduce((s, x) => s + x, 0) / bm.length;
+  });
+  return res;
+}
+
+// Coefficient (méthode SHOM) : marnage à Brest rapporté au marnage moyen de vives-eaux d'équinoxe (6,10 m) × 100
+function coefficients(extLocal, extBrest) {
+  extLocal.filter(e => e.type === "PM").forEach(e => {
+    let meilleur = null;
+    extBrest.forEach(b => { if (b.type === "PM" && b.marnage != null && (!meilleur || Math.abs(b.t - e.t) < Math.abs(meilleur.t - e.t))) meilleur = b; });
+    if (meilleur && Math.abs(meilleur.t - e.t) < 3 * 3600e3) e.coef = Math.round(meilleur.marnage / 6.10 * 100);
+  });
+}
+
+// Vives-eaux ~1,5 jour après la nouvelle ou la pleine lune, mortes-eaux ~1,5 jour après les quartiers
+function phaseMaree(ms) {
+  const lunaison = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+  const age = (((ms - ref) / 864e5) % lunaison + lunaison) % lunaison;
+  const x = (((age - 1.5) % (lunaison / 2)) + lunaison / 2) % (lunaison / 2) / (lunaison / 2);
+  if (x < 0.18 || x > 0.82) return "vives-eaux";
+  if (x > 0.32 && x < 0.68) return "mortes-eaux";
+  return x < 0.5 ? "coefficients en baisse" : "coefficients en hausse";
+}
+
+// Affichage d'un instant réel dans l'heure locale de la ville de la marée
+const loc = (ms, o) => new Date(ms + mer.utc_offset_seconds * 1000).toLocaleString("fr-FR", Object.assign({ timeZone: "UTC" }, o));
+const hm = ms => loc(ms, { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
+const cleJour = ms => loc(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
+const signe = v => Math.abs(v) < 0.005 ? "0,00 m" : (v > 0 ? "+" : "−") + nb(Math.abs(v), 2) + " m";
+
+async function chargerMer() {
+  const v = villeCourante;
+  $("bloc-mer").hidden = !v.cote;
+  if (!v.cote) return;
+  try {
+    const [m, brest] = await Promise.all([lireMer(v.lat, v.lon), v.coef ? lireMer(BREST.lat, BREST.lon) : null]);
+    if (villeCourante !== v) return;
+    if (brest) coefficients(m.extremes, brest.extremes);
+    mer = m;
+    afficherMer();
+  } catch (e) {
+    $("eau").innerHTML = `<span class="erreur">Données de mer indisponibles (${e.message}).</span>`;
+  }
+}
+
+function afficherMer() {
+  const v = villeCourante, m = mer, h = m.hourly, now = Date.now();
+  $("titre-mer").textContent = `Mer et marées à ${v.nom}`;
+
+  // température de l'eau : maintenant, puis moyenne des jours suivants
+  let iNow = 0;
+  m.t.forEach((t, i) => { if (Math.abs(t - now) < Math.abs(m.t[iNow] - now)) iNow = i; });
+  const parJour = {};
+  m.t.forEach((t, i) => { const v = h.sea_surface_temperature[i]; if (v != null) (parJour[cleJour(t)] ??= { t, s: [] }).s.push(v); });
+  const cles = Object.keys(parJour), iAuj = cles.indexOf(cleJour(now));
+  const jours = cles.slice(iAuj + 1, iAuj + 4).map(c => parJour[c]).map(j =>
+    `${loc(j.t, { weekday: "short" })} ${nb(j.s.reduce((a, b) => a + b, 0) / j.s.length, 1)}°`).join(" · ");
+  $("eau").innerHTML = `<small>Température de l'eau</small>
+    <div class="valeur">🌊 ${nb(h.sea_surface_temperature[iNow], 1)} °C</div>
+    <div class="jours-eau">${jours}</div>`;
+
+  // état de la marée
+  const suivante = m.extremes.find(e => e.t > now);
+  const hNow = h.sea_level_height_msl[iNow];
+  const pmJour = m.extremes.filter(e => e.type === "PM" && cleJour(e.t) === cleJour(now));
+  const coefsJour = pmJour.filter(e => e.coef != null).map(e => e.coef);
+  const marnJour = pmJour.filter(e => e.marnage != null).map(e => e.marnage);
+  let resume = "";
+  if (coefsJour.length) resume = `Coefficient${coefsJour.length > 1 ? "s" : ""} du jour : <b>${coefsJour.join(" / ")}</b>`;
+  else if (marnJour.length) resume = `Marnage du jour : <b>${nb(Math.max(...marnJour), 1)} m</b>`;
+  $("etat-maree").innerHTML = `<small>Marée maintenant</small>
+    ${suivante ? `<b>${suivante.type === "PM" ? "↗ Marée montante" : "↘ Marée descendante"}</b> · ${suivante.type === "PM" ? "pleine" : "basse"} mer à ${hm(suivante.t)}` : ""}
+    <div class="phase">${resume ? resume + " · " : ""}${phaseMaree(now)} · niveau actuel ${signe(hNow)}</div>`;
+
+  // pleines et basses mers, par jour (aujourd'hui et les 2 jours suivants)
+  const groupes = {};
+  m.extremes.forEach(e => (groupes[cleJour(e.t)] ??= []).push(e));
+  const clesM = Object.keys(groupes);
+  $("marees").innerHTML = clesM.slice(Math.max(0, clesM.indexOf(cleJour(now))), clesM.indexOf(cleJour(now)) + 3).map(k => {
+    const l = groupes[k];
+    const titre = k === cleJour(now) ? "Aujourd'hui" : loc(l[0].t, { weekday: "long", day: "numeric", month: "short" });
+    return `<div class="jm"><h3>${titre.replace(/^./, x => x.toUpperCase())}</h3><table>${l.map(e => `
+      <tr class="${e.t < now ? "passee" : ""}">
+        <td class="type">${e.type === "PM" ? "Pleine mer" : "Basse mer"}</td>
+        <td>&nbsp;${hm(e.t)}</td>
+        <td>${signe(e.h)}</td>
+        <td>${e.type === "PM" ? (e.coef != null ? "coef " + e.coef : e.marnage != null ? "marnage " + nb(e.marnage, 1) + " m" : "") : ""}</td>
+      </tr>`).join("")}</table></div>`;
+  }).join("");
+
+  $("note-mer").innerHTML = "Marées calculées par un modèle (Open-Meteo Marine) : marge d'environ 15 à 30 min sur les heures et de quelques décimètres sur les hauteurs, "
+    + "à ne pas utiliser pour la navigation (référence : <a href='https://maree.shom.fr' target='_blank'>maree.shom.fr</a>). Hauteurs par rapport au niveau moyen local (et non au zéro des cartes du SHOM). "
+    + (v.coef ? "Coefficient calculé sur la marée de Brest, comme celui du SHOM." : "Pas de coefficient officiel hors métropole : le marnage (écart pleine mer / basse mer) est affiché à la place.");
+
+  dessinerMaree(iNow);
+}
+
+function dessinerMaree(iNow) {
+  const m = mer, h = m.hourly.sea_level_height_msl, now = Date.now();
+  const i0 = Math.max(0, iNow - 6), idx = [];
+  for (let i = i0; i < Math.min(h.length, i0 + 49); i++) if (h[i] != null) idx.push(i);
+  if (idx.length < 2) return;
+  const zone = $("graph-maree"), W = zone.clientWidth, G = 46, D = 10, H = 150, hX = 18;
+  const t0 = m.t[idx[0]], t1 = m.t[idx[idx.length - 1]];
+  const x = t => G + (W - G - D) * (t - t0) / (t1 - t0);
+  const vals = idx.map(i => h[i]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), marge = (hi - lo) * 0.25 || 0.1;
+  const y = v => 14 + (H - 28) * (hi + marge - v) / (hi - lo + 2 * marge);
+
+  let s = `<svg viewBox="0 0 ${W} ${H + hX}" height="${H + hX}" role="img" aria-label="Hauteur de la mer sur 48 heures">`;
+  [lo, (lo + hi) / 2, hi].forEach(v => {
+    s += `<line x1="${G}" x2="${W - D}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grille)"/>`;
+    s += `<text x="${G - 6}" y="${y(v) + 4}" text-anchor="end">${signe(v)}</text>`;
+  });
+  const ligne = idx.map((i, k) => (k ? "L" : "M") + x(m.t[i]).toFixed(1) + "," + y(h[i]).toFixed(1)).join(" ");
+  s += `<path d="${ligne} L${x(t1)},${H} L${x(t0)},${H} Z" fill="var(--mer-fond)"/>`;
+  s += `<path d="${ligne}" fill="none" stroke="var(--mer)" stroke-width="2" stroke-linejoin="round"/>`;
+  // étiquettes directes des pleines et basses mers
+  m.extremes.filter(e => e.t >= t0 && e.t <= t1).forEach(e => {
+    const dy = e.type === "PM" ? -7 : 15;
+    s += `<text x="${x(e.t)}" y="${y(e.h) + dy}" text-anchor="middle" style="fill:var(--texte);font-weight:600">${hm(e.t)}</text>`;
+  });
+  // repère « maintenant »
+  s += `<line x1="${x(now)}" x2="${x(now)}" y1="4" y2="${H}" stroke="var(--temp)" stroke-width="1.5"/>`;
+  s += `<text x="${x(now) + 4}" y="12" style="fill:var(--temp)">maintenant</text>`;
+  // axe du temps toutes les 6 h
+  idx.forEach(i => {
+    const hh = +m.hourly.time[i].slice(11, 13);
+    if (hh % 6) return;
+    s += `<text x="${x(m.t[i])}" y="${H + 14}" text-anchor="middle" ${hh === 0 ? 'style="fill:var(--texte);font-weight:600"' : ""}>${hh === 0 ? fmt(m.hourly.time[i], { weekday: "short" }) : hh + " h"}</text>`;
+  });
+  s += `<line id="viseur-m" y1="0" y2="${H}" stroke="var(--discret)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  s += `<circle id="point-m" r="4.5" fill="var(--mer)" stroke="var(--carte)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect id="survol-m" x="${G}" y="0" width="${W - G - D}" height="${H}" fill="transparent"/></svg>`;
+  zone.querySelector("svg")?.remove();
+  zone.insertAdjacentHTML("afterbegin", s);
+
+  const svg = zone.querySelector("svg"), bulle = $("bulle-maree");
+  const montrerM = ev => {
+    const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
+    let k = 0;
+    idx.forEach((i, j) => { if (Math.abs(x(m.t[i]) - px) < Math.abs(x(m.t[idx[k]]) - px)) k = j; });
+    const i = idx[k], cx = x(m.t[i]);
+    ["x1", "x2"].forEach(a => svg.querySelector("#viseur-m").setAttribute(a, cx));
+    svg.querySelector("#point-m").setAttribute("cx", cx); svg.querySelector("#point-m").setAttribute("cy", y(h[i]));
+    svg.querySelectorAll("#viseur-m,#point-m").forEach(e => e.setAttribute("visibility", "visible"));
+    bulle.innerHTML = `<b>${loc(m.t[i], { weekday: "long", day: "numeric" })} · ${hm(m.t[i])}</b>Hauteur : ${signe(h[i])}`;
+    bulle.style.display = "block";
+    bulle.style.left = (cx + 14 + bulle.offsetWidth > W ? cx - 14 - bulle.offsetWidth : cx + 14) + "px"; bulle.style.top = "10px";
+  };
+  svg.querySelector("#survol-m").addEventListener("pointermove", montrerM);
+  svg.querySelector("#survol-m").addEventListener("pointerdown", montrerM);
+  svg.querySelector("#survol-m").addEventListener("pointerleave", () => {
+    bulle.style.display = "none";
+    svg.querySelectorAll("#viseur-m,#point-m").forEach(e => e.setAttribute("visibility", "hidden"));
+  });
+}
+
+// ------------------------------------------------------------------ radar (RainViewer)
+const sombre = matchMedia("(prefers-color-scheme: dark)").matches;
+let carte, couchesRadar = [], imagesRadar = [], posRadar = 0, minuterie = null, lecture = true, hoteRadar = "";
+
+function initCarte() {
+  carte = L.map("carte", { zoomControl: true, attributionControl: true }).setView([46.5, 2], 8);
+  // Fond Esri gris (sans clé) + couche des noms de lieux par-dessus le radar
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + (sombre ? "World_Dark_Gray_" : "World_Light_Gray_");
+  L.tileLayer(esri + "Base/MapServer/tile/{z}/{y}/{x}", { attribution: "Fond © Esri", maxZoom: 12 }).addTo(carte);
+  carte.createPane("noms").style.zIndex = 450;
+  carte.getPane("noms").style.pointerEvents = "none";
+  L.tileLayer(esri + "Reference/MapServer/tile/{z}/{y}/{x}", { pane: "noms", maxZoom: 12 }).addTo(carte);
+  carte.attributionControl.addAttribution("Radar © RainViewer");
+  VILLES.forEach(v => L.circleMarker([v.lat, v.lon], { radius: 5, color: "#214D96", weight: 2, fillColor: "#fff", fillOpacity: 1 })
+    .bindTooltip(v.nom, { permanent: false }).addTo(carte));
+}
+
+function radarCentrer() {
+  if (!carte || !villeCourante) return;
+  // les îles sont petites : on zoome davantage pour les voir en entier
+  carte.setView([villeCourante.lat, villeCourante.lon], villeCourante.zoom || 7);
+}
+
+async function chargerRadar() {
+  try {
+    const r = await fetch("https://api.rainviewer.com/public/weather-maps.json");
+    const d = await r.json();
+    hoteRadar = d.host;
+    imagesRadar = d.radar.past.concat(d.radar.nowcast || []);
+    couchesRadar.forEach(c => carte.removeLayer(c));
+    couchesRadar = imagesRadar.map(im => L.tileLayer(`${hoteRadar}${im.path}/256/{z}/{x}/{y}/2/1_1.png`, {
+      opacity: 0, maxNativeZoom: 7, maxZoom: 12, zIndex: 10,
+    }).addTo(carte));
+    $("radar-curseur").max = imagesRadar.length - 1;
+    montrerRadar(imagesRadar.length - 1);
+    if (lecture) demarrer();
+  } catch (e) {
+    $("radar-heure").textContent = "Radar indisponible";
+  }
+}
+
+function montrerRadar(k) {
+  if (!couchesRadar.length) return;
+  couchesRadar.forEach((c, i) => c.setOpacity(i === k ? 0.75 : 0));
+  posRadar = k;
+  $("radar-curseur").value = k;
+  const fuseau = donnees ? donnees.timezone : undefined;
+  $("radar-heure").textContent = new Date(imagesRadar[k].time * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: fuseau })
+    + (k === imagesRadar.length - 1 ? " (dernière image)" : "");
+}
+
+function demarrer() {
+  clearInterval(minuterie);
+  minuterie = setInterval(() => {
+    // pause plus longue sur la dernière image
+    const suivant = (posRadar + 1) % imagesRadar.length;
+    montrerRadar(suivant);
+    if (suivant === imagesRadar.length - 1) { clearInterval(minuterie); setTimeout(() => lecture && demarrer(), 1500); }
+  }, 600);
+}
+
+$("radar-lecture").onclick = () => {
+  lecture = !lecture;
+  $("radar-lecture").textContent = lecture ? "⏸ Pause" : "▶ Lecture";
+  if (lecture) demarrer(); else clearInterval(minuterie);
+};
+$("radar-curseur").oninput = e => {
+  lecture = false; clearInterval(minuterie); $("radar-lecture").textContent = "▶ Lecture";
+  montrerRadar(+e.target.value);
+};
+
+// ------------------------------------------------------------------ boutons, démarrage
+$("actualiser").onclick = () => { charger(); chargerMer(); chargerRadar(); };
+$("ma-position").onclick = () => {
+  if (!navigator.geolocation) return alert("La géolocalisation n'est pas disponible.");
+  navigator.geolocation.getCurrentPosition(
+    pos => choisir({ nom: "Ma position", lat: pos.coords.latitude, lon: pos.coords.longitude, alt: null }),
+    err => alert("Position introuvable : " + err.message), { timeout: 15000 });
+};
+let attente;
+addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(() => {
+  if (donnees) dessinerGraphique();
+  if (mer && villeCourante.cote) afficherMer();
+}, 150); });
+
+initCarte();
+// meteo.html?ville=3 ouvre directement la 4e ville ; sinon, la dernière ville consultée
+const demandee = new URLSearchParams(location.search).get("ville");
+const retenue = memo.lire("ville", "Paris");
+choisir(VILLES[demandee] || VILLES.find(v => v.nom === retenue) || VILLES[0]);
+chargerRadar();
+setInterval(() => { charger(); chargerMer(); chargerRadar(); },ACTUALISATION_MIN * 60 * 1000);
+</script>
+</body>
+</html>

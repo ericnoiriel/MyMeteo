@@ -50,7 +50,21 @@ header h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--accent); 
 .maj { margin-left: auto; color: var(--discret); font-size: 13px; }
 main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 20px; }
 section { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 18px 20px; }
-section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--texte2); }
+section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: var(--texte); }
+/* Saisie d'une ville */
+.saisie { position: relative; display: flex; gap: 6px; }
+.saisie[hidden] { display: none; }
+.saisie input { font: inherit; padding: 6px 12px; border: 1px solid var(--accent2); border-radius: 999px;
+                background: var(--carte); color: var(--texte); width: 220px; }
+.saisie input:focus { outline: 2px solid var(--accent2); outline-offset: 1px; }
+.propositions { position: absolute; top: calc(100% + 4px); left: 0; min-width: 300px; max-width: 90vw; z-index: 1100;
+                background: var(--carte); border: 1px solid var(--bord); border-radius: 10px;
+                box-shadow: 0 6px 20px rgba(0,0,0,.15); overflow: hidden; }
+.propositions button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--texte);
+                       font: inherit; padding: 8px 12px; cursor: pointer; }
+.propositions button:hover, .propositions button:focus { background: var(--onglet); outline: none; }
+.propositions small { color: var(--discret); }
+.propositions .vide { padding: 8px 12px; color: var(--discret); }
 .erreur { color: #B42318; }
 
 /* Maintenant */
@@ -64,6 +78,12 @@ section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--t
 .details div { background: var(--fond); border-radius: 10px; padding: 8px 12px; }
 .details small { display: block; color: var(--discret); font-size: 12px; }
 .details b { font-weight: 600; font-size: 16px; white-space: nowrap; }
+.details .pic { font-size: 17px; margin-right: 5px; vertical-align: -2px; }
+/* Soleil : sur deux colonnes, chiffres en grand, centrés et espacés */
+.details .soleil { grid-column: span 2; display: flex; flex-direction: column; }
+.details .soleil .heures { flex: 1; display: flex; justify-content: space-around; align-items: center; }
+.details .soleil .heures span { font-size: 24px; font-weight: 600; white-space: nowrap; }
+.details .soleil .heures em { font-style: normal; font-size: 13px; font-weight: 400; color: var(--discret); margin-left: 6px; }
 .titre-fuseau { white-space: nowrap; }
 .lieu { color: var(--discret); font-size: 13px; grid-column: 1 / -1; }
 
@@ -80,19 +100,12 @@ section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--t
 
 /* Mer et marées */
 .mer { display: grid; grid-template-columns: auto 1fr; gap: 12px 40px; align-items: start; margin-bottom: 14px; }
-.eau .valeur { font-size: 40px; font-weight: 300; line-height: 1.1; }
-.eau small, .etat small { color: var(--discret); font-size: 12px; display: block; }
+.eau .valeur { font-size: 40px; font-weight: 300; line-height: 1.1; display: flex; align-items: center; gap: 10px; }
+.eau .vague { font-size: 64px; line-height: 1; }
+.eau small, .etat small { color: var(--texte); font-size: 14px; font-weight: 700; display: block; margin-bottom: 4px; }
 .eau .jours-eau { color: var(--texte2); font-size: 13px; margin-top: 4px; }
 .etat b { font-size: 18px; font-weight: 600; }
 .etat .phase { color: var(--texte2); font-size: 14px; margin-top: 4px; }
-.marees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
-.marees .jm { background: var(--fond); border-radius: 10px; padding: 8px 12px; }
-.marees .jm h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--texte2); }
-.marees table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.marees td { padding: 2px 0; white-space: nowrap; }
-.marees td:nth-child(n+3) { text-align: right; color: var(--texte2); }
-.marees tr.passee td { color: var(--discret); }
-.marees .type { font-weight: 600; }
 #graph-maree { position: relative; }
 #graph-maree svg { display: block; width: 100%; overflow: visible; }
 #graph-maree text { fill: var(--discret); font-size: 11px; }
@@ -130,13 +143,15 @@ section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--t
   .details b { white-space: normal; font-size: 15px; }
   .details .soleil { grid-column: 1 / -1; }
   .titre-fuseau { display: block; }
-  .marees td { font-size: 13px; }
+  .details .soleil .heures span { font-size: 22px; }
+  .saisie { order: 4; }
+  .saisie input { width: 160px; }
+  .propositions { min-width: 260px; }
   .jours { grid-template-columns: repeat(7, 96px); overflow-x: auto; scrollbar-width: none; }
   .principal .icone { font-size: 60px; }
   .principal .temp { font-size: 48px; }
   #carte { height: 340px; }
   .maintenant, .mer { grid-template-columns: 1fr; }
-  .marees { grid-template-columns: 1fr; }
   .maj { margin-left: 0; }
 }
 </style>
@@ -146,7 +161,11 @@ section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--t
   <h1>Météo</h1>
   <nav class="villes" id="villes"></nav>
   <button class="outil" id="ma-position" title="Utiliser ma position actuelle">📍 Ma position</button>
-  <button class="outil" id="actualiser" title="Actualiser maintenant">↻ Actualiser</button>
+  <button class="outil" id="saisir" title="Chercher une autre ville">🔍 Saisir ville</button>
+  <form class="saisie" id="saisie" hidden autocomplete="off">
+    <input type="search" id="saisie-nom" placeholder="Nom de la ville…" aria-label="Nom de la ville">
+    <div class="propositions" id="propositions" hidden></div>
+  </form>
   <span class="maj" id="maj"></span>
 </header>
 
@@ -162,9 +181,7 @@ section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--t
       <div id="eau" class="eau"></div>
       <div id="etat-maree" class="etat"></div>
     </div>
-    <div class="marees" id="marees"></div>
     <div id="graph-maree"><div class="bulle" id="bulle-maree"></div></div>
-    <p class="note" id="note-mer"></p>
   </section>
 
   <section>
@@ -243,9 +260,12 @@ const heure = s => s.slice(11, 16).replace(":", " h ");
 let villeCourante = null;
 let donnees = null;
 
+// dernière ville saisie à la main : ajoutée au bout de la liste
+let villeSaisie = memo.lire("saisie", null);
+
 function dessinerVilles() {
   $("villes").innerHTML = "";
-  VILLES.forEach((v, i) => {
+  VILLES.concat(villeSaisie ? [villeSaisie] : []).forEach((v, i) => {
     const b = document.createElement("button");
     b.textContent = v.nom;
     b.className = villeCourante === v ? "actif" : "";
@@ -302,15 +322,17 @@ function afficher() {
       <div>
         <div class="temp">${nb(c.temperature_2m, 1)} °C</div>
         <div class="ciel">${libelle(c.weather_code)}</div>
-        <div class="ressenti">Ressenti ${nb(c.apparent_temperature, 1)} °C · aujourd'hui ${nb(j.temperature_2m_min[0])}° / ${nb(j.temperature_2m_max[0])}°</div>
+        <div class="ressenti">Ressenti ${nb(c.apparent_temperature, 1)} °C</div>
       </div>
     </div>
     <div class="details">
-      <div><small>Vent</small><b>${nb(c.wind_speed_10m)} km/h</b></div>
-      <div><small>Rafales</small><b>${nb(c.wind_gusts_10m)} km/h</b></div>
-      <div><small>Pluie sur 24 h</small><b>${nb(pluie24, 1)} mm</b></div>
-      <div><small>Humidité</small><b>${nb(c.relative_humidity_2m)} %</b></div>
-      <div class="soleil"><small>Soleil</small><b>☀ ${heure(j.sunrise[0])} · ☾ ${heure(j.sunset[0])}</b></div>
+      <div><small><span class="pic">💨</span>Vent</small><b>${nb(c.wind_speed_10m)} km/h</b></div>
+      <div><small><span class="pic">🌪️</span>Rafales</small><b>${nb(c.wind_gusts_10m)} km/h</b></div>
+      <div><small><span class="pic">🌧️</span>Pluie sur 24 h</small><b>${nb(pluie24, 1)} mm</b></div>
+      <div><small><span class="pic">💧</span>Humidité</small><b>${nb(c.relative_humidity_2m)} %</b></div>
+      <div class="soleil"><small>Soleil</small><div class="heures">
+        <span>☀ ${heure(j.sunrise[0])}<em>lever</em></span>
+        <span>☾ ${heure(j.sunset[0])}<em>coucher</em></span></div></div>
     </div>
     <div class="lieu">${villeCourante.lat.toFixed(3)}, ${villeCourante.lon.toFixed(3)}${villeCourante.alt != null ? " · altitude " + villeCourante.alt + " m" : ""}</div>`;
 
@@ -505,17 +527,30 @@ const hm = ms => loc(ms, { hour: "2-digit", minute: "2-digit" }).replace(":", " 
 const cleJour = ms => loc(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
 const signe = v => Math.abs(v) < 0.005 ? "0,00 m" : (v > 0 ? "+" : "−") + nb(Math.abs(v), 2) + " m";
 
+// distance en km entre deux points
+const distance = (a1, o1, a2, o2) => {
+  const r = Math.PI / 180, x = (o2 - o1) * r * Math.cos((a1 + a2) / 2 * r), y = (a2 - a1) * r;
+  return 6371 * Math.hypot(x, y);
+};
+
 async function chargerMer() {
   const v = villeCourante;
-  $("bloc-mer").hidden = !v.cote;
+  // ville saisie (cote = "auto") : bloc affiché seulement si la mer est à moins de 15 km
+  $("bloc-mer").hidden = v.cote !== true;
   if (!v.cote) return;
   try {
     const [m, brest] = await Promise.all([lireMer(v.lat, v.lon), v.coef ? lireMer(BREST.lat, BREST.lon) : null]);
     if (villeCourante !== v) return;
+    if (v.cote === "auto") {
+      const pres = distance(v.lat, v.lon, m.latitude, m.longitude) < 15 && m.hourly.sea_level_height_msl.some(x => x != null);
+      if (!pres) return;
+      $("bloc-mer").hidden = false;
+    }
     if (brest) coefficients(m.extremes, brest.extremes);
     mer = m;
     afficherMer();
   } catch (e) {
+    if (v.cote === "auto") return;            // ville saisie loin de la mer : pas de bloc
     $("eau").innerHTML = `<span class="erreur">Données de mer indisponibles (${e.message}).</span>`;
   }
 }
@@ -533,7 +568,7 @@ function afficherMer() {
   const jours = cles.slice(iAuj + 1, iAuj + 4).map(c => parJour[c]).map(j =>
     `${loc(j.t, { weekday: "short" })} ${nb(j.s.reduce((a, b) => a + b, 0) / j.s.length, 1)}°`).join(" · ");
   $("eau").innerHTML = `<small>Température de l'eau</small>
-    <div class="valeur">🌊 ${nb(h.sea_surface_temperature[iNow], 1)} °C</div>
+    <div class="valeur"><span class="vague">🌊</span>${nb(h.sea_surface_temperature[iNow], 1)} °C</div>
     <div class="jours-eau">${jours}</div>`;
 
   // état de la marée
@@ -548,26 +583,6 @@ function afficherMer() {
   $("etat-maree").innerHTML = `<small>Marée maintenant</small>
     ${suivante ? `<b>${suivante.type === "PM" ? "↗ Marée montante" : "↘ Marée descendante"}</b> · ${suivante.type === "PM" ? "pleine" : "basse"} mer à ${hm(suivante.t)}` : ""}
     <div class="phase">${resume ? resume + " · " : ""}${phaseMaree(now)} · niveau actuel ${signe(hNow)}</div>`;
-
-  // pleines et basses mers, par jour (aujourd'hui et les 2 jours suivants)
-  const groupes = {};
-  m.extremes.forEach(e => (groupes[cleJour(e.t)] ??= []).push(e));
-  const clesM = Object.keys(groupes);
-  $("marees").innerHTML = clesM.slice(Math.max(0, clesM.indexOf(cleJour(now))), clesM.indexOf(cleJour(now)) + 3).map(k => {
-    const l = groupes[k];
-    const titre = k === cleJour(now) ? "Aujourd'hui" : loc(l[0].t, { weekday: "long", day: "numeric", month: "short" });
-    return `<div class="jm"><h3>${titre.replace(/^./, x => x.toUpperCase())}</h3><table>${l.map(e => `
-      <tr class="${e.t < now ? "passee" : ""}">
-        <td class="type">${e.type === "PM" ? "Pleine mer" : "Basse mer"}</td>
-        <td>&nbsp;${hm(e.t)}</td>
-        <td>${signe(e.h)}</td>
-        <td>${e.type === "PM" ? (e.coef != null ? "coef " + e.coef : e.marnage != null ? "marnage " + nb(e.marnage, 1) + " m" : "") : ""}</td>
-      </tr>`).join("")}</table></div>`;
-  }).join("");
-
-  $("note-mer").innerHTML = "Marées calculées par un modèle (Open-Meteo Marine) : marge d'environ 15 à 30 min sur les heures et de quelques décimètres sur les hauteurs, "
-    + "à ne pas utiliser pour la navigation (référence : <a href='https://maree.shom.fr' target='_blank'>maree.shom.fr</a>). Hauteurs par rapport au niveau moyen local (et non au zéro des cartes du SHOM). "
-    + (v.coef ? "Coefficient calculé sur la marée de Brest, comme celui du SHOM." : "Pas de coefficient officiel hors métropole : le marnage (écart pleine mer / basse mer) est affiché à la place.");
 
   dessinerMaree(iNow);
 }
@@ -705,7 +720,47 @@ $("radar-curseur").oninput = e => {
 };
 
 // ------------------------------------------------------------------ boutons, démarrage
-$("actualiser").onclick = () => { charger(); chargerMer(); chargerRadar(); };
+// --- saisie d'une ville (géocodage Open-Meteo, sans clé)
+let propositions = [], attenteSaisie;
+const fermerSaisie = () => { $("saisie").hidden = true; $("propositions").hidden = true; $("saisir").hidden = false; };
+$("saisir").onclick = () => {
+  $("saisir").hidden = true; $("saisie").hidden = false;
+  $("saisie-nom").value = ""; $("saisie-nom").focus();
+};
+async function chercherVille(nom) {
+  const boite = $("propositions");
+  if (nom.trim().length < 2) { boite.hidden = true; propositions = []; return; }
+  try {
+    const p = new URLSearchParams({ name: nom.trim(), count: 6, language: "fr", format: "json" });
+    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?" + p);
+    const d = await r.json();
+    if ($("saisie-nom").value !== nom) return;          // la saisie a changé entre-temps
+    // villes françaises (métropole et outre-mer) en premier
+    const fr = x => ["FR", "RE", "YT", "GP", "MQ", "GF", "PM", "BL", "MF", "PF", "NC", "WF"].includes(x.country_code);
+    propositions = (d.results || []).sort((a, b) => fr(b) - fr(a));
+    boite.innerHTML = propositions.length
+      ? propositions.map((x, i) => `<button type="button" data-i="${i}">${x.name}
+          <small>${[x.admin2, x.admin1, x.country].filter(Boolean).filter((s, k, t) => t.indexOf(s) === k).join(", ")}</small></button>`).join("")
+      : `<div class="vide">Aucune ville trouvée</div>`;
+    boite.hidden = false;
+  } catch (e) {
+    boite.innerHTML = `<div class="vide">Recherche impossible (connexion ?)</div>`; boite.hidden = false;
+  }
+}
+function prendreVille(x) {
+  // coef : coefficient de marée calculé seulement en métropole (référence Brest)
+  const metropole = x.country_code === "FR" && x.latitude > 41 && x.longitude > -6 && x.longitude < 10;
+  villeSaisie = { nom: x.name, lat: x.latitude, lon: x.longitude, alt: x.elevation ?? null, zoom: 8,
+                  cote: "auto", coef: metropole };
+  memo.ecrire("saisie", villeSaisie); memo.ecrire("ville", villeSaisie.nom);
+  fermerSaisie();
+  choisir(villeSaisie);
+}
+$("saisie-nom").oninput = e => { clearTimeout(attenteSaisie); attenteSaisie = setTimeout(() => chercherVille(e.target.value), 300); };
+$("saisie-nom").onkeydown = e => { if (e.key === "Escape") fermerSaisie(); };
+$("saisie").onsubmit = e => { e.preventDefault(); if (propositions[0]) prendreVille(propositions[0]); };
+$("propositions").onclick = e => { const b = e.target.closest("button"); if (b) prendreVille(propositions[+b.dataset.i]); };
+document.addEventListener("pointerdown", e => { if (!$("saisie").hidden && !e.target.closest("#saisie")) fermerSaisie(); });
 $("ma-position").onclick = () => {
   if (!navigator.geolocation) return alert("La géolocalisation n'est pas disponible.");
   navigator.geolocation.getCurrentPosition(
@@ -722,7 +777,7 @@ initCarte();
 // meteo.html?ville=3 ouvre directement la 4e ville ; sinon, la dernière ville consultée
 const demandee = new URLSearchParams(location.search).get("ville");
 const retenue = memo.lire("ville", "Paris");
-choisir(VILLES[demandee] || VILLES.find(v => v.nom === retenue) || VILLES[0]);
+choisir(VILLES[demandee] || VILLES.find(v => v.nom === retenue) || (villeSaisie && villeSaisie.nom === retenue ? villeSaisie : null) || VILLES[0]);
 chargerRadar();
 setInterval(() => { charger(); chargerMer(); chargerRadar(); },ACTUALISATION_MIN * 60 * 1000);
 </script>
